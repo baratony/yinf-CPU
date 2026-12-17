@@ -1,4 +1,4 @@
-module main #(
+module top_v3 #(
     parameter bits = 8
 )(
 
@@ -6,7 +6,7 @@ module main #(
     input clk,
 
 // Outputs
-    output reg [bits-1:0] Out,
+    output reg [bits-1:0] Out
 
 );
 
@@ -206,8 +206,10 @@ end
                     end else if (Current_Instruction == Jump) begin
                         low_level_state <= Jump;
 
-                        Counter_load_pins <= Current_Data;
                         load_signal <= 1;
+                        r_enable <= 1;
+                        RAM_excute <= 1;
+                        RAM_adr <= Current_Data;
 
                         high_level_state <= Excute;
 
@@ -217,6 +219,10 @@ end
                         ALU_select <= 4'b1000;
                         ALU_excute <= 1;
                         c_out <= 1;
+
+                        r_enable <= 1;
+                        RAM_excute <= 1;
+                        RAM_adr <= Current_Data;
 
                         high_level_state <= Excute;
 
@@ -319,10 +325,7 @@ end
                         end
 
                         Jump: begin
-                            Counter_load_pins <= 0;
-                            load_signal <= 0;
-                            inc <= 1;
-                            high_level_state <= Fetch;
+                            high_level_state <= Excute2;
                         end
 
                         IfJump: begin
@@ -390,9 +393,15 @@ end
                             high_level_state <= Clear;
                         end
 
+                        Jump: begin
+                            Counter_load_pins <= RAM_out;
+                            load_signal <= 1;
+                            high_level_state <= Clear;
+                        end
+
                         IfJump: begin
                             if (C == 1) begin
-                                Counter_load_pins <= Current_Data;
+                                Counter_load_pins <= RAM_out;
                                 load_signal <= 1;
                                 high_level_state <= Clear;
 
@@ -440,12 +449,25 @@ end
                             high_level_state <= Fetch;
                         end
 
+                        Jump: begin
+                            RAM_excute <= 0;
+                            r_enable <= 0;
+                            RAM_adr <= 0;
+                            load_signal <= 0;
+                            Counter_load_pins <= 0;
+                            inc <= 1;
+                            high_level_state <= Fetch;
+                        end
+
                         IfJump: begin
                             ALU_excute <= 0;
                             ALU_select <= 0;
                             c_out <= 0;
                             load_signal <= 0;
                             Counter_load_pins <= 0;
+                            RAM_excute <= 0;
+                            r_enable <= 0;
+                            RAM_adr <= 0;
                             inc <= 1;
                             high_level_state <= Fetch;
                         end
