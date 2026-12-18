@@ -10,17 +10,19 @@ module top_v3 #(
 
 );
 
-//
+
 // Genral Purpose Components
     reg [3:0] Current_Instruction;
     reg [bits-1:0] Current_Data;
     reg [3:0] Monitor;
     wire [bits-1:0] ROM_adress_out;
-    reg [bits+3:0] Program [0:2**bits];
+    reg [bits+3+1:0] Program [0:2**bits];
     reg CPU_enable;
-    reg [bits+3:0] Command;
-    wire [3:0] Instruction_in = Command[bits+3:bits];
+    reg [bits+3+1:0] Command;
+    wire [3:0] Instruction_in = Command[bits+3+1:bits];
     wire [bits-1:0] Data_in = Command[bits:0];
+    reg Indirect_Flag = Command[bits+4:bits+3];
+    reg [1:0] Indirect_Pass_Counter;
 
 
 // State Reg
@@ -175,54 +177,111 @@ end
 
                 Decode: begin
                     if (Current_Instruction == LoadA) begin
+
                         low_level_state <= LoadA;
 
-                        RAM_adr <= Current_Data;
-                        r_enable <= 1;
-                        A_write <= 1;
-                        RAM_excute <= 1;
+                        if (Indirect_Flag) begin
+
+                            RAM_adr <= Current_Data
+                            r_enable <= 1;
+                            RAM_excute <= 1;
+
+                        end else begin
+
+                            RAM_adr <= Current_Data;
+                            r_enable <= 1;
+                            A_write <= 1;
+                            RAM_excute <= 1;
+
+                        end
 
                         high_level_state <= Excute;
 
                     end else if (Current_Instruction == LoadB) begin
+
                         low_level_state <= LoadB;
 
-                        RAM_adr <= Current_Data;
-                        r_enable <= 1;
-                        B_write <= 1;
-                        RAM_excute <= 1;
+                        if (Indirect_Flag) begin
+                            
+                            RAM_adr <= Current_Data;
+                            r_enable <= 1;
+                            RAM_excute <= 1;
+
+
+                        end else begin
+
+                            RAM_adr <= Current_Data;
+                            r_enable <= 1;
+                            B_write <= 1;
+                            RAM_excute <= 1;
+
+                        end
 
                         high_level_state <= Excute;
 
                     end else if (Current_Instruction == Store) begin
+
                         low_level_state <= Store;
 
-                        c_out <= 1;
-                        w_enable <= 1;
-                        RAM_adr <= Current_Data;;
+                        if (Indirect_Flag) begin
+
+                            RAM_adr <= Current_Data;
+                            r_enable <= 1;
+                            RAM_excute <= 1;
+                            c_out <= 1;
+
+                        end else begin
+
+                            c_out <= 1;
+                            w_enable <= 1;
+                            RAM_adr <= Current_Data;
+
+                        end
 
                         high_level_state <= Excute;
 
                     end else if (Current_Instruction == Jump) begin
+
                         low_level_state <= Jump;
 
-                        load_signal <= 1;
-                        r_enable <= 1;
-                        RAM_excute <= 1;
-                        RAM_adr <= Current_Data;
+                        if (Indirect_Flag) begin
+
+                            load_signal <= 1;
+                            r_enable <= 1;
+                            RAM_excute <= 1;
+                            RAM_adr <= Current_Data;
+
+                        end else begin
+
+                            Counter_load_pins <= Current_Data;
+                            load_signal <= 1;
+
+                        end
 
                         high_level_state <= Excute;
 
                     end else if (Current_Instruction == IfJump) begin
+
                         low_level_state <= IfJump;
 
-                        ALU_select <= 4'b1000;
-                        ALU_excute <= 1;
-                        c_out <= 1;
+                        if (Indirect_Flag) begin
 
-                        r_enable <= 1;
-                        RAM_excute <= 1;
-                        RAM_adr <= Current_Data;
+                            ALU_select <= 4'b1000;
+                            ALU_excute <= 1;
+                            c_out <= 1;
+
+                            r_enable <= 1;
+                            RAM_excute <= 1;
+                            RAM_adr <= Current_Data;
+
+                        end else begin
+
+                            ALU_select <= 4'b1000;
+                            ALU_excute <= 1;
+                            c_out <= 1;
+                            load_signal <= 1;
+
+                        end
 
                         high_level_state <= Excute;
 
@@ -315,22 +374,33 @@ end
 
                         LoadA: begin
                             high_level_state <= Excute2;
+                            Indirect_Pass_Counter + 1;
                         end
 
                         LoadB: begin
                             high_level_state <= Excute2;
+                            Indirect_Pass_Counter + 1;
                         end
 
                         Store: begin
                             high_level_state <= Excute2;
+                            Indirect_Pass_Counter + 1;
                         end
 
                         Jump: begin
-                            high_level_state <= Excute2;
+                            if (Indirect_Flag) begin
+                                high_level_state <= Excute2; 
+                            end else begin
+                                high_level_state <= Clear;
+                            end
                         end
 
                         IfJump: begin
-                            high_level_state <= Excute2;
+                            if (Indirect_Flag) begin
+                                high_level_state <= Excute2;
+                            end else begin
+                                high_level_state <= Excute2;
+                            end
                         end
 
                         Output: begin
@@ -376,19 +446,78 @@ end
                    case(low_level_state)
 
                         LoadA: begin
-                            A <= RAM_out;
-                            high_level_state <= Clear;
+                            if (Indirect_Flag) begin
+
+                                if (Indirect_Pass_Counter == 2'b10) begin
+
+                                    A <= RAM_out
+                                    high_level_state <= Clear;
+
+                                end else begin
+
+                                    RAM_adr <= RAM_out;
+                                    r_enable <= 1;
+                                    RAM_excute <= 1;
+                                    high_level_state <= Excute;
+
+                                end
+
+                            end else begin
+                                A <= RAM_out;
+                                high_level_state <= Clear;
+                            end
                         end
 
                         LoadB: begin
-                            B <= RAM_out;
-                            high_level_state <= Clear;
+                            if (Indirect_Flag) begin
+
+                                if (Indirect_Pass_Counter == 2'b10) begin
+
+                                    B <= RAM_out
+                                    high_level_state <= Clear;
+
+                                end else begin
+
+                                    RAM_adr <= RAM_out;
+                                    r_enable <= 1;
+                                    RAM_excute <= 1;
+                                    high_level_state <= Excute;
+                                    
+                                end
+
+                            end else begin
+                                B <= RAM_out;
+                                high_level_state <= Clear;
+                            end
                         end
 
                         Store: begin
-                            RAM_data <= C;
-                            RAM_excute <= 1;
-                            high_level_state <= Clear;
+
+                            if (Indirect_Flag) begin
+
+                                if (Indirect_Pass_Counter == 2'b10) begin
+
+                                    high_level_state <= Clear;
+
+                                end else begin
+
+                                    r_enable <= 0;
+                                    w_enable <= 1;
+                                    RAM_adr <= RAM_out;
+                                    RAM_data <= C;
+                                    RAM_excute <= 1
+
+                                    high_level_state <= Excute;
+
+                                end
+
+                            end else begin
+
+                                RAM_data <= C;
+                                RAM_excute <= 1;
+                                high_level_state <= Clear;
+
+                            end
                         end
 
                         Jump: begin
@@ -398,13 +527,30 @@ end
                         end
 
                         IfJump: begin
-                            if (C == 1) begin
-                                Counter_load_pins <= RAM_out;
-                                load_signal <= 1;
-                                high_level_state <= Clear;
+                            if (Indirect_Flag) begin
+
+                                if (C == 1) begin
+                                    Counter_load_pins <= RAM_out;
+                                    load_signal <= 1;
+                                    high_level_state <= Clear;
+
+
+                                end else begin
+                                    high_level_state <= Clear;
+                                end
 
                             end else begin
-                                high_level_state <= Clear;
+
+                                if (C == 1) begin
+                                    Counter_load_pins <= C;
+                                    load_signal <= 1;
+                                    high_level_state <= Clear;
+
+
+                                end else begin
+                                    high_level_state <= Clear;
+                                end
+
                             end
                         end
 
@@ -431,6 +577,7 @@ end
                             RAM_adr <= 0;
                             A_write <= 0;
                             inc <= 1;
+                            Indirect_Pass_Counter <= 0;
                             high_level_state <= Fetch;
                         end
 
@@ -440,6 +587,7 @@ end
                             RAM_adr <= 0;
                             B_write <= 0;
                             inc <= 1;
+                            Indirect_Pass_Counter <= 0;
                             high_level_state <= Fetch;
                         end
 
@@ -450,6 +598,7 @@ end
                             RAM_adr <= 0;
                             w_enable <= 0;
                             inc <= 1;
+                            Indirect_Pass_Counter <= 0;
                             high_level_state <= Fetch;
                         end
 
