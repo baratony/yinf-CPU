@@ -297,8 +297,9 @@ end
                     end else if (Current_Instruction == LoadNum) begin
                         low_level_state <= LoadNum;
 
-                        A <= Current_Data;
-                        A_write <= 1;
+                        RAM_adr <= 00000000;
+                        w_enable <= 1;
+                        RAM_excute <= 1;
 
                         high_level_state <= Excute;
 
@@ -365,10 +366,7 @@ end
                         end
 
                         LoadNum: begin
-                            A_write <= 0;
-                            A <= 0;
-                            inc <= 1;
-                            high_level_state <= Fetch;
+                            high_level_state <= Excute2;
                         end
 
                     endcase
@@ -412,6 +410,12 @@ end
 
                         Output: begin
                             Out <= RAM_out;
+                            high_level_state <= Clear;
+                        end
+
+                        LoadNum: begin
+                            RAM_data <= Current_Data;
+                            RAM_excute <= 1;
                             high_level_state <= Clear;
                         end
 
@@ -526,6 +530,15 @@ end
                             r_enable <= 0;
                             RAM_adr <= 0;
                             RAM_excute <= 0;
+                            inc <= 1;
+                            high_level_state <= Fetch;
+                        end
+
+                        LoadNum: begin
+                            RAM_data <= 0;
+                            RAM_adr <= 0;
+                            RAM_excute <= 0;
+                            w_enable <= 0;
                             inc <= 1;
                             high_level_state <= Fetch;
                         end
